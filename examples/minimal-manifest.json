@@ -1,0 +1,31 @@
+{
+  "id": "org.example.demo.danmaku",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "displayName": "示例弹幕过滤器",
+  "tier": "SIGNED_CODE",
+  "minApiLevel": 2,
+  "maxApiLevel": 2,
+  "minHostVersionCode": 1,
+  "permissions": [
+    "L1_CONTENT_FILTER"
+  ],
+  "entryClass": "org.example.demo.danmaku.DemoDanmakuPlugin",
+  "publicKeySha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "requires": [
+    {
+      "capabilityId": "host.danmaku.batch",
+      "minVersion": 1,
+      "maxVersion": 1,
+      "accessMode": "WRITE",
+      "optional": false,
+      "processes": [
+        "MAIN"
+      ],
+      "requestTiming": "INSTALL_TIME"
+    }
+  ],
+  "targetProcesses": [
+    "MAIN"
+  ]
+}

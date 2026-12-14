@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jichuo1/Bilibili_Innocent_Lab_Plugin_Standard/main/schemas/plugin-group.schema.json",
+  "title": "Bilibili Innocent Lab Plugin Group Manifest (.bilgroup)",
+  "description": "Strict schema for bilgroup-manifest.json inside a .bilgroup archive (enforced by PluginGroupArchive.decodeManifest).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "groupName",
+    "plugins"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "groupName": {
+      "type": "string",
+      "description": "Normalized group display name (trimmed, 1..80 characters, no ISO control characters).",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "\\S"
+    },
+    "plugins": {
+      "type": "array",
+      "description": "Ordered member list of original .bilp packages stored at packages/<pluginId>.bilp inside the .bilgroup ZIP.",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "$ref": "#/$defs/groupPluginSpec"
+      }
+    }
+  },
+  "$defs": {
+    "groupPluginSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pluginId",
+        "versionCode",
+        "sizeBytes",
+        "packageSha256"
+      ],
+      "properties": {
+        "pluginId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+          "not": {
+            "pattern": "\\.\\."
+          }
+        },
+        "versionCode": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Exact byte length of packages/<pluginId>.bilp (1..160 MiB; combined total across members <= 512 MiB).",
+          "minimum": 1,
+          "maximum": 167772160
+        },
+        "packageSha256": {
+          "type": "string",
+          "description": "Lowercase 64-hex SHA-256 of the exact .bilp archive bytes.",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jichuo1/Bilibili_Innocent_Lab_Plugin_Standard/main/schemas/settings_schema.schema.json",
+  "title": "Bilibili Innocent Lab Plugin Declarative Settings Schema",
+  "description": "Schema for settings_schema.json inside a .bilp package (validated by BilpPackageVerifier.parseSettingsSchema and PluginSettingSchema.validate).",
+  "type": "object",
+  "required": [
+    "pluginId",
+    "fields"
+  ],
+  "properties": {
+    "pluginId": {
+      "type": "string",
+      "description": "Must match manifest.json 'id'.",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+      "not": {
+        "pattern": "\\.\\."
+      }
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "default": 1
+    },
+    "fields": {
+      "type": "array",
+      "description": "Declarative UI controls rendered natively by the module without executing plugin Views.",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/boolField"
+          },
+          {
+            "$ref": "#/$defs/intField"
+          },
+          {
+            "$ref": "#/$defs/textField"
+          },
+          {
+            "$ref": "#/$defs/enumField"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "settingKey": {
+      "type": "string",
+      "description": "Isolated setting key strictly scoped under plg.<pluginId>.<localKey> without '..'.",
+      "pattern": "^plg\\.[a-z0-9][a-z0-9._-]{2,63}\\.[a-z0-9][a-z0-9._-]{0,63}$",
+      "not": {
+        "pattern": "\\.\\."
+      }
+    },
+    "exportPolicy": {
+      "type": "string",
+      "enum": [
+        "EXPORTABLE",
+        "EXPORT_NEVER"
+      ],
+      "default": "EXPORTABLE"
+    },
+    "boolField": {
+      "type": "object",
+      "required": [
+        "type",
+        "key",
+        "title"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "bool",
+            "boolean"
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/settingKey"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "defaultValue": {
+          "type": "boolean",
+          "default": false
+        },
+        "exportPolicy": {
+          "$ref": "#/$defs/exportPolicy"
+        }
+      }
+    },
+    "intField": {
+      "type": "object",
+      "required": [
+        "type",
+        "key",
+        "title",
+        "defaultValue"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "int",
+            "integer"
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/settingKey"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "defaultValue": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "min": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "max": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "exportPolicy": {
+          "$ref": "#/$defs/exportPolicy"
+        }
+      }
+    },
+    "textField": {
+      "type": "object",
+      "required": [
+        "type",
+        "key",
+        "title"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "string"
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/settingKey"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "defaultValue": {
+          "type": "string",
+          "default": ""
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "default": 4096
+        },
+        "exportPolicy": {
+          "$ref": "#/$defs/exportPolicy"
+        }
+      }
+    },
+    "enumField": {
+      "type": "object",
+      "required": [
+        "type",
+        "key",
+        "title",
+        "options"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "enum"
+        },
+        "key": {
+          "$ref": "#/$defs/settingKey"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "defaultValue": {
+          "type": "string"
+        },
+        "exportPolicy": {
+          "$ref": "#/$defs/exportPolicy"
+        }
+      }
+    }
+  }
+}

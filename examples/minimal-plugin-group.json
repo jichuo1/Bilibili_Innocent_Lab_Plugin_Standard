@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "groupName": "常用净化插件组",
+  "plugins": [
+    {
+      "pluginId": "org.example.demo.danmaku",
+      "versionCode": 1,
+      "sizeBytes": 18432,
+      "packageSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

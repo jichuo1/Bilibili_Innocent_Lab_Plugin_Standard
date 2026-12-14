@@ -1,0 +1,43 @@
+{
+  "pluginId": "org.example.demo.danmaku",
+  "schemaVersion": 1,
+  "fields": [
+    {
+      "type": "bool",
+      "key": "plg.org.example.demo.danmaku.enabled",
+      "title": "启用示例弹幕过滤",
+      "description": "开启后在播放页对符合条件的弹幕执行过滤。",
+      "defaultValue": true,
+      "exportPolicy": "EXPORTABLE"
+    },
+    {
+      "type": "int",
+      "key": "plg.org.example.demo.danmaku.min_weight",
+      "title": "最低屏蔽权重阈值",
+      "description": "低于此权重的弹幕将被丢弃（0–10）。",
+      "defaultValue": 3,
+      "min": 0,
+      "max": 10,
+      "exportPolicy": "EXPORTABLE"
+    },
+    {
+      "type": "enum",
+      "key": "plg.org.example.demo.danmaku.action",
+      "title": "命中动作",
+      "options": [
+        "drop",
+        "recolor"
+      ],
+      "defaultValue": "drop",
+      "exportPolicy": "EXPORTABLE"
+    },
+    {
+      "type": "text",
+      "key": "plg.org.example.demo.danmaku.custom_token",
+      "title": "私有同步令牌（不导出）",
+      "defaultValue": "",
+      "maxLength": 256,
+      "exportPolicy": "EXPORT_NEVER"
+    }
+  ]
+}

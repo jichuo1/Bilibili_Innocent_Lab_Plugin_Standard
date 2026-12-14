@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jichuo1/Bilibili_Innocent_Lab_Plugin_Standard/main/schemas/catalog.schema.json",
+  "title": "Bilibili Innocent Lab Plugin Catalog",
+  "description": "Schema for catalog.json v1 distributed by official and compatible plugin repositories (validated by OfficialPluginCatalogCodec and merge_catalog.py).",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "repository",
+    "plugins"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "generatedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO-8601 UTC timestamp when the catalog was generated (e.g. 2026-12-08T16:42:33Z).",
+      "format": "date-time"
+    },
+    "repository": {
+      "type": "string",
+      "description": "GitHub repository slug (<owner>/<repo>).",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "plugins": {
+      "type": "array",
+      "description": "List of unique plugin entries; serialized catalog.json must not exceed 512 KiB.",
+      "items": {
+        "$ref": "#/$defs/catalogPluginEntry"
+      }
+    }
+  },
+  "$defs": {
+    "catalogPluginEntry": {
+      "type": "object",
+      "required": [
+        "pluginId",
+        "displayName",
+        "versionCode",
+        "versionName",
+        "fileName",
+        "sizeBytes",
+        "sha256",
+        "releaseTag",
+        "downloadUrls"
+      ],
+      "properties": {
+        "pluginId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+          "not": {
+            "pattern": "\\.\\."
+          }
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "displayNameZh": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "displayNameZhHant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "default": ""
+        },
+        "summaryZh": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summaryZhHant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "versionCode": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "versionName": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "minHostVersionCode": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9223372036854775807,
+          "default": 1
+        },
+        "maxHostVersionCode": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 9223372036854775807
+        },
+        "minApiLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "default": 1
+        },
+        "maxApiLevel": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "supportedAbis": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ]
+          },
+          "default": []
+        },
+        "fileName": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]+\\.bilp$",
+          "not": {
+            "pattern": "\\.\\."
+          }
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 167772160
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "releaseTag": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/\\\\]+$",
+          "not": {
+            "pattern": "\\.\\."
+          }
+        },
+        "downloadUrls": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[^/]+/[a-zA-Z0-9._-]+\\.bilp$"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jichuo1/Bilibili_Innocent_Lab_Plugin_Standard/main/schemas/payload-index.schema.json",
+  "title": "Bilibili Innocent Lab .bilp v2 Payload Index",
+  "description": "Schema for payload-index.json inside a .bilp v2 SIGNED_CODE package (validated by BilpPayloadIndexCodec).",
+  "type": "object",
+  "required": [
+    "formatVersion",
+    "entries"
+  ],
+  "properties": {
+    "formatVersion": {
+      "type": "integer",
+      "const": 2
+    },
+    "entries": {
+      "type": "array",
+      "description": "Up to 512 payload entries strictly scoped under payloads/<capabilityId>/.",
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/payloadEntry"
+      }
+    }
+  },
+  "$defs": {
+    "payloadEntry": {
+      "type": "object",
+      "required": [
+        "path",
+        "capabilityId",
+        "kind",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative ZIP path under payloads/<capabilityId>/. Nested .apk and .jar archives are forbidden.",
+          "pattern": "^payloads/[a-zA-Z0-9._-]+/.+",
+          "not": {
+            "pattern": "(\\.\\.|\\\\|\\.apk$|\\.jar$)"
+          }
+        },
+        "capabilityId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "abi": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Required for NATIVE_LIB; optional for DEX/MODEL_ASSET/RESOURCE.",
+          "enum": [
+            "arm64-v8a",
+            "armeabi-v7a",
+            null
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "NATIVE_LIB",
+            "MODEL_ASSET",
+            "DEX",
+            "RESOURCE"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "description": "Uncompressed byte length (1..64 MiB for NATIVE_LIB/MODEL_ASSET/RESOURCE, 1..16 MiB for DEX).",
+          "minimum": 1,
+          "maximum": 67108864
+        },
+        "sha256": {
+          "type": "string",
+          "description": "Lowercase 64-hex SHA-256 digest of the payload file bytes.",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "NATIVE_LIB"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "abi"
+            ],
+            "properties": {
+              "abi": {
+                "type": "string",
+                "enum": [
+                  "arm64-v8a",
+                  "armeabi-v7a"
+                ]
+              },
+              "path": {
+                "pattern": "^payloads/[a-zA-Z0-9._-]+/(arm64-v8a|armeabi-v7a)/[^/]+\\.so$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "DEX"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^payloads/[a-zA-Z0-9._-]+/((arm64-v8a|armeabi-v7a)/)?[^/]+\\.dex$"
+              },
+              "size": {
+                "maximum": 16777216
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "MODEL_ASSET",
+                  "RESOURCE"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^payloads/[a-zA-Z0-9._-]+/(common|arm64-v8a|armeabi-v7a)/.+"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -17,7 +17,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Validate JSON schemas and examples
+      - name: Validate JSON schemas, examples, and Agent Skill
         run: |
           python3 - <<'PY'
           import json
@@ -30,4 +30,16 @@ jobs:
                   data = json.loads(path.read_text(encoding="utf-8"))
                   assert isinstance(data, dict), f"{path} must be a JSON object"
                   print(f"OK: {path}")
+
+          skill_md = Path("skills/bilab-plugin-dev/SKILL.md")
+          assert skill_md.is_file(), "Missing skills/bilab-plugin-dev/SKILL.md"
+          text = skill_md.read_text(encoding="utf-8")
+          assert text.startswith("---\n"), "SKILL.md must begin with YAML frontmatter"
+          frontmatter = text.split("---\n", 2)[1]
+          assert "name: bilab-plugin-dev" in frontmatter, "SKILL.md frontmatter missing name"
+          assert "description:" in frontmatter, "SKILL.md frontmatter missing description"
+          print(f"OK: {skill_md}")
           PY
+
+      - name: Run offline compliance validator unit tests
+        run: python3 -m unittest discover -s skills/bilab-plugin-dev/scripts -p "test_*.py" -v

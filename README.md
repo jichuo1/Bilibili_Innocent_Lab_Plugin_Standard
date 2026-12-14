@@ -5,6 +5,7 @@
 [![Plugin API](https://img.shields.io/badge/plugin--api-Level%201%20%7C%202-00AEEC?style=flat-square&labelColor=2d3a55)](docs/api-and-capabilities.md)
 [![容器格式](https://img.shields.io/badge/.bilp-v1%20%7C%20v2-2d3a55?style=flat-square&labelColor=2d3a55)](docs/bilp-format.md)
 [![插件组格式](https://img.shields.io/badge/.bilgroup-v1-2d3a55?style=flat-square&labelColor=2d3a55)](docs/plugin-group-format.md)
+[![Agent Skill](https://img.shields.io/badge/AI%20Skill-bilab--plugin--dev-FB7299?style=flat-square&labelColor=2d3a55)](#ai-辅助开发agent-skill)
 [![License](https://img.shields.io/badge/License-GPL--3.0-00AEEC?style=flat-square&labelColor=2d3a55)](LICENSE)
 
 ### 面向 Bilibili Innocent Lab 的第三方插件开发标准与格式规范
@@ -30,10 +31,36 @@
 
 ---
 
+## AI 辅助开发（Agent Skill）
+
+本仓库内置可直接导入 AI 编程助手的标准 Agent Skill：**[`skills/bilab-plugin-dev/SKILL.md`](skills/bilab-plugin-dev/SKILL.md)**（并附带零依赖离线合规校验脚本 [`check_bilp.py`](skills/bilab-plugin-dev/scripts/check_bilp.py)）。
+
+通过加载该 Skill，你可以直接用自然语言描述想要实现的功能，**快速让 AI 按本仓库规范开发、打包、自签名并校验一个完全合规的第三方插件或 `.bilgroup` 插件组**——Skill 仅负责兜底容器格式、SPI 契约、权限边界、键空间隔离、ELF 页对齐与自签名合规性，**具体功能与业务实现完全由你自定义**。
+
+### 使用方式
+
+1. **导入 Skill（任选一种）**：
+   - 使用 `skills` CLI 一键安装到 Antigravity / Claude Code / Codex / Cursor 等支持 Agent Skills 的工具：
+     ```bash
+     npx skills add jichuo1/Bilibili_Innocent_Lab_Plugin_Standard
+     ```
+   - 或克隆本仓库后，将 [`skills/bilab-plugin-dev/`](skills/bilab-plugin-dev/) 目录复制到对应 AI 工具的 `skills/` 目录（建议同时保留本仓库中的 `docs/`、`schemas/` 与 `examples/` 供 AI 查阅）。
+2. **向 AI 描述你的自定义插件需求**（示例）：
+   > 「使用 `bilab-plugin-dev` skill，帮我开发一个纯 DEX 的第三方插件，实现 `<你的自定义功能>`，附带 `settings_schema.json` 开关配置，完成 `.bilp` v2 打包、Ed25519 自签名并用 `check_bilp.py` 完成合规自检。」
+3. **离线自检产物**：
+   ```bash
+   python3 skills/bilab-plugin-dev/scripts/check_bilp.py path/to/your-plugin.bilp
+   # 校验插件组：
+   python3 skills/bilab-plugin-dev/scripts/check_bilp.py path/to/your-group.bilgroup
+   ```
+
+---
+
 ## 快速导航
 
 | 分类 | 文档 / 目录 | 说明 |
 | --- | --- | --- |
+| **AI 开发 Skill** | [skills/bilab-plugin-dev/SKILL.md](skills/bilab-plugin-dev/SKILL.md) | 标准 Agent Skill + 零依赖校验器 `check_bilp.py`，引导 AI 快速开发合规的自定义插件 / 插件组 |
 | **架构设计** | [docs/architecture.md](docs/architecture.md) | 双进程模型、ContentProvider 交付、ClassLoader 防火墙、BootLedger 崩环隔离、熔断与冲突仲裁 |
 | **容器格式** | [docs/bilp-format.md](docs/bilp-format.md) | `.bilp` v1/v2 ZIP 布局、体积预算、`manifest.json`、`payload-index.json`、`settings_schema.json`、验签与 16 KiB ELF 对齐 |
 | **插件组规范** | [docs/plugin-group-format.md](docs/plugin-group-format.md) | `.bilgroup` 容器格式、`bilgroup-manifest.json`、成员信任审计、默认关停开关与合并分组语义 |

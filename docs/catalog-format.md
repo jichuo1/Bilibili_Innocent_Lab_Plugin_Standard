@@ -1,6 +1,6 @@
 # 插件分发目录格式规范（`catalog.json` v1）
 
-本文档定义 `catalog.json` 的结构规范、URL 安全校验规则与自动发布同步工作流，对应主模块 `OfficialPluginCatalog.kt` 及官方插件仓库 `scripts/merge_catalog.py`。
+本文说明 `catalog.json` 的字段结构、URL 安全检查以及仓库发布同步脚本，对应主模块 `OfficialPluginCatalog.kt` 和官方插件仓库的 `scripts/merge_catalog.py`。
 
 ---
 
@@ -8,19 +8,19 @@
 
 完整 JSON Schema 见 [`schemas/catalog.schema.json`](../schemas/catalog.schema.json)。
 
-- **最大体积限制**：整个 `catalog.json` UTF-8 序列化后**不得超过 `512 KiB`**（`524,288` 字节，见 `OfficialPluginCatalogConfig.MAX_CATALOG_BYTES` 与 `merge_catalog.py`）。
-- **唯一性**：`plugins` 数组中不得出现重复的 `pluginId`。
+- **最大体积限制**：整个 `catalog.json` UTF-8 序列化后不得超过 `512 KiB`（`524,288` 字节，见 `OfficialPluginCatalogConfig.MAX_CATALOG_BYTES` 与 `merge_catalog.py`）。
+- **唯一性**：`plugins` 数组中不能出现重复的 `pluginId`。
 
 | 顶层字段 | 类型 | 必需 | 说明 |
 | --- | --- | :---: | --- |
 | `schemaVersion` | `int` | 是 | 当前固定为 `1` |
 | `generatedAt` | `string \| null` | 建议 | ISO-8601 UTC 时间戳，例如 `"2026-12-08T16:42:33Z"` |
-| `repository` | `string` | 是 | GitHub 仓库路径 `<owner>/<repo>`（例如 `"jichuo1/Bilibili_Innocent_Lab_Plugins"`），须与期望仓库名完全一致 |
+| `repository` | `string` | 是 | GitHub 仓库路径 `<owner>/<repo>`（例如 `"jichuo1/Bilibili_Innocent_Lab_Plugins"`），须与目标仓库名一致 |
 | `plugins` | `object[]` | 是 | 插件条目数组 |
 
 ---
 
-## 2. 插件条目字段规范 (`plugins[]`)
+## 2. 插件条目字段（`plugins[]`）
 
 | 字段 | 类型 | 必需 | 说明与校验规则 |
 | --- | --- | :---: | --- |
@@ -46,33 +46,33 @@
 
 ---
 
-## 3. URL 安全、镜像回落与校验规则
+## 3. URL 限制、镜像回落与校验
 
-主模块 `OfficialPluginCatalogConfig` 与 `PluginPackageDownloader` 对目录与下载链路实施严格安全约束：
+主模块 `OfficialPluginCatalogConfig` 与 `PluginPackageDownloader` 对目录拉取和下载链路做了以下限制：
 
-1. **下载地址白名单 (`isAllowedOfficialDownloadUrl`)**：
-   - 协议必须为 `https`，主机必须为 `github.com`（默认端口 443），严禁 `userinfo`、查询参数 (`?`)、片段 (`#`)、反斜杠 `\` 或 `..`；
+1. **下载地址白名单（`isAllowedOfficialDownloadUrl`）**：
+   - 协议必须为 `https`，主机必须为 `github.com`（默认端口 443），不允许携带 `userinfo`、查询参数（`?`）、片段（`#`）、反斜杠 `\` 或 `..`；
    - 路径必须精确匹配 `/<repository>/releases/download/<releaseTag>/<fileName>`（且以 `.bilp` 结尾）。
-2. **目录读取端与镜像加速 (`CATALOG_ENDPOINTS`)**：
+2. **目录读取端与镜像加速（`CATALOG_ENDPOINTS`）**：
    - 主通道依次尝试 `raw.githubusercontent.com/<repo>/main/catalog.json` 与 `cdn.jsdelivr.net/gh/<repo>@main/catalog.json`，并自动扩展 `GitHubTransport` 内建镜像；
    - HTTP 重定向仅允许跳转至以下白名单 HTTPS 主机：
      `github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`、`github-releases.githubusercontent.com`、`raw.githubusercontent.com`、`cdn.jsdelivr.net` 及 `GitHubTransport.mirrorHosts`。
-3. **断点续传与落盘验证**：
+3. **断点续传与落盘核对**：
    - 支持基于 HTTP `206 Partial Content` 与 `Content-Range` 校验的断点续传；
-   - 下载完成后强制核对精确 `sizeBytes` 与常量时间 `SHA-256`，不一致立即删除残留文件并报错。
+   - 下载完成后强制核对精确 `sizeBytes` 与常量时间 `SHA-256`，不一致立即清理残留文件并报错。
 
 ---
 
-## 4. CI 自动化合并与 README 同步
+## 4. CI 合并与 README 同步
 
-官方插件仓库通过两条自动化脚本保持目录、Release 与文档严格一致：
+官方插件仓库通过两条脚本保持目录、Release 与文档同步：
 
-1. **合并与校验 (`scripts/merge_catalog.py`)**：
+1. **合并与校验（`scripts/merge_catalog.py`）**：
    ```bash
    python3 scripts/merge_catalog.py --merge catalog-entries.json --catalog catalog.json --repository jichuo1/Bilibili_Innocent_Lab_Plugins
    python3 scripts/merge_catalog.py --validate catalog.json --repository jichuo1/Bilibili_Innocent_Lab_Plugins
    ```
-2. **README 确定性同步 (`scripts/sync_readme.py`)**：
+2. **同步 README（`scripts/sync_readme.py`）**：
    ```bash
    python3 scripts/sync_readme.py \
      --catalog catalog.json \
@@ -80,4 +80,4 @@
      --repository jichuo1/Bilibili_Innocent_Lab_Plugins \
      --standards-repo jichuo1/Bilibili_Innocent_Lab_Plugin_Standard
    ```
-   PR 与 `push` CI 使用 `--check` 模式验证 `README.md` 与 `catalog.json` 零漂移。
+   PR 与 `push` CI 使用 `--check` 模式检查 `README.md` 与 `catalog.json` 是否一致。

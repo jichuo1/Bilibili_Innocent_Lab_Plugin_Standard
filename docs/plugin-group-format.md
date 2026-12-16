@@ -4,12 +4,12 @@
 
 ---
 
-## 1. 设计边界
+## 1. 基本规则
 
 1. **只保存顺序与原始插件包**：`.bilgroup` 归档仅记录组名（`groupName`）、成员顺序以及各成员未经修改的原始 `.bilp` 文件，不包含权限授予记录（`plugin_grants.json`）、插件设置（`plugin_settings_v2`）、启用状态或吊销记录。
-2. **逐包验签与审查**：导入 `.bilgroup` 时，主模块不会把整个归档当作统一信任单元，而是先把各成员 `.bilp` 解压到私有临时目录，逐一走完整的 `BilpPackageVerifier` 验包与策略检查。
-3. **存储与索引解耦**：本地分组归属持久化在模块私有文件 `groups/plugin_groups.json` 中，独立于宿主加载索引 `plugin_index.json`。
-4. **单插件单归属**：同一个 `pluginId` 在本地最多只能属于一个插件组；导入或移动成员时，已在旧分组中的同 ID 插件会自动迁移到目标分组。
+2. **逐包验签与检查**：导入 `.bilgroup` 时，主模块不会把整个归档当作统一信任单元，而是先把各成员 `.bilp` 解压到私有临时目录，逐一通过 `BilpPackageVerifier` 校验。
+3. **独立存储**：本地分组保存在模块私有文件 `groups/plugin_groups.json` 中，和宿主加载索引 `plugin_index.json` 分开维护。
+4. **一个插件只属于一个分组**：同一个 `pluginId` 在本地最多只能属于一个插件组；导入或移动成员时，已在旧分组中的同 ID 插件会自动迁移到目标分组。
 
 ---
 
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | **文件扩展名** | `.bilgroup` | `PluginGroupArchive.FILE_EXTENSION = "bilgroup"` |
 | **SAF 导出 MIME** | `application/octet-stream` | `PluginGroupManagementActivity.createPluginGroupLauncher` |
-| **容器格式** | 标准单卷经典 ZIP（非分卷、无 ZIP64 多盘） | `PluginGroupArchive.requireSafeArchive` |
+| **容器格式** | 标准单卷 ZIP（非分卷、无 ZIP64 多盘） | `PluginGroupArchive.requireSafeArchive` |
 | **导出压缩方式** | `Deflater.NO_COMPRESSION`（内部 `.bilp` 本身已是 ZIP，不做二次压缩） | `PluginGroupArchive.export` |
 | **条目数量范围** | `2 .. 129` 个条目（1 个清单 + `1..128` 个成员 `.bilp`） | `PluginGroupStore.MAX_MEMBERS = 128` |
 | **`bilgroup-manifest.json` 上限** | `64 KiB`（`65,536` B） | `PluginGroupArchive.MAX_MANIFEST_BYTES` |
@@ -43,13 +43,13 @@ example-group.bilgroup (ZIP, single-volume)
 条目一致性校验：
 - 归档中不允许出现目录条目（`!entry.isDirectory`）、重复条目名或非法相对路径（`ArchiveVerifier.isSafeRelativePath`）；
 - 归档内全部条目键集合必须等于 `{"bilgroup-manifest.json"} ∪ {"packages/<pluginId>.bilp" | pluginId ∈ manifest.plugins}`；
-- 每个成员 ZIP 条目的解压压缩比须符合 `ArchiveVerifier` 限制，且实际字节数与清单声明的 `sizeBytes`、`packageSha256` 一致。
+- 每个成员 ZIP 条目的解压比须符合 `ArchiveVerifier` 限制，且实际字节数与清单声明的 `sizeBytes`、`packageSha256` 一致。
 
 ---
 
 ## 3. `bilgroup-manifest.json` 清单规范
 
-完整 JSON Schema 见 [`schemas/plugin-group.schema.json`](../schemas/plugin-group.schema.json)。
+JSON Schema 见 [`schemas/plugin-group.schema.json`](../schemas/plugin-group.schema.json)。
 
 `PluginGroupArchive.decodeManifest` 使用 `strictGroupJson` 解析清单：
 - 根对象只允许包含 3 个键：`schemaVersion`、`groupName`、`plugins`（多键、缺键、未知键或末尾残留 JSON 字符都会失败）。
@@ -63,7 +63,7 @@ example-group.bilgroup (ZIP, single-volume)
 | `plugins[].pluginId` | `string` | 成员插件 ID，同时决定包内路径为 `packages/<pluginId>.bilp` |
 | `plugins[].versionCode` | `int` | 正整数（`>= 1`），须与解压后 `.bilp` 内 `manifest.json` 的 `versionCode` 一致 |
 | `plugins[].sizeBytes` | `long` | `1 .. 167,772,160`（160 MiB），须与 ZIP 条目及实际字节长度一致 |
-| `plugins[].packageSha256` | `string` | 64 位小写十六进制 `SHA-256`，须与 `packages/<pluginId>.bilp` 完整文件哈希一致 |
+| `plugins[].packageSha256` | `string` | 64 位小写十六进制 `SHA-256`，须与 `packages/<pluginId>.bilp` 文件哈希一致 |
 
 ### 3.1 示例（`bilgroup-manifest.json`）
 
@@ -107,26 +107,26 @@ example-group.bilgroup (ZIP, single-volume)
 
 ---
 
-## 5. 导入审查与冲突处理
+## 5. 导入流程与冲突处理
 
 `PluginGroupTransfers` 与 `PluginGroupInstallDialog` 按三阶段导入流程执行（**Inspect → Review → CommitOnce**）：
 
 1. **阶段 1：只读检查（`PluginGroupArchive.inspect`）**
-   - 校验 `.bilgroup` ZIP 尾目录结构与单卷边界，逐项核对 `sizeBytes` 与 `packageSha256` 后解压到临时目录；
+   - 检查 `.bilgroup` 的 ZIP 目录结构与单卷格式，逐项核对 `sizeBytes` 与 `packageSha256` 后解压到临时目录；
    - 对每个成员调用 `PluginInstallPreviewCoordinator.inspectPackageFile(..., allowExternalSelfSigned = true)` 生成只读 `PluginInstallPreview`；
    - 此阶段不修改 `plugin_index.json`、`plugin_generations.json`、`plugin_grants.json` 或 `plugin_groups.json`。
 
-2. **阶段 2：用户逐项审查（`PluginGroupInstallDialog`）**
+2. **阶段 2：用户逐项确认（`PluginGroupInstallDialog`）**
    - 每个成员卡片会展示：
      - **信任来源标签（`trustOrigin`）**：官方签名（`OFFICIAL_SIGNED` / `OFFICIAL_BUILTIN`）、第三方自签名（`EXTERNAL_SIGNED`）、纯规则包（`UNSIGNED_DECLARATIVE`）；
      - **权限清单（`declaredPermissions`）** 以及相对已安装版本的权限/签名变化（`requiresIdentityMigration`）；
-     - **核心功能冲突列表（`conflictFeatureIds`）**；
-     - 存在阻断策略时（如签名被吊销、低于防降级版本下限 `BELOW_MIN_SAFE_VERSION`、同版本不同包哈希冲突 `SAME_VERSION_DIFFERENT_PACKAGE`、降级 `DOWNGRADE_REJECTED`、类型不匹配 `TIER_MISMATCH` 等），直接显示阻断原因（`blockedReason`）且不提供启用开关。
+     - **主功能冲突列表（`conflictFeatureIds`）**；
+     - 命中拦截规则时（如签名被吊销、低于最低安全版本 `BELOW_MIN_SAFE_VERSION`、同版本不同包哈希冲突 `SAME_VERSION_DIFFERENT_PACKAGE`、降级 `DOWNGRADE_REJECTED`、类型不匹配 `TIER_MISMATCH` 等），直接显示拦截原因（`blockedReason`）且不提供启用开关。
    - **默认关闭**：所有可安装成员的启用开关默认关闭（`isChecked = false`），用户可逐个切换或使用「全部启用 / 全部仅安装不启用」按钮，也可在确认前修改分组名称。
 
 3. **阶段 3：单次提交（`PluginGroupImportPreview.commitOnce`）**
-   - 预览对象受单次状态机保护（`READY → COMMITTING → CLOSED`），避免重复提交或取消弹窗后残留临时文件；
+   - 预览对象只能提交一次（状态流转 `READY → COMMITTING → CLOSED`），避免重复提交或取消弹窗后残留临时文件；
    - 打开开关的成员映射为 `PluginInstallUserDecision.INSTALL_AND_AUTHORIZE`，关闭开关的成员映射为 `PluginInstallUserDecision.INSTALL_DISABLED`；
-   - `PluginRepository` 写入前会再次校验原始 `.bilp` 文件，确认提交的文件与审查时一致；
-   - **局部失败隔离**：单个成员安装失败或被策略阻断（`PluginGroupImportOutcome.failure != null`）不会中断其余成员；只要有至少 1 个成员成功落库（即使处于禁用状态），就会按新成员顺序保存或更新该插件组；
-   - **跨进程生效**：有成员写入成功后，模块向远端配置通道更新 `KEY_PLUGIN_INDEX_DIGEST`，并提示用户冷重启官方哔哩哔哩（`tv.danmaku.bili`）使变更生效。
+   - `PluginRepository` 写入前会再次校验原始 `.bilp` 文件，确认提交的文件与预览时一致；
+   - **单项失败不影响其余成员**：某个成员安装失败或被拦截（`PluginGroupImportOutcome.failure != null`）时，其余合法成员仍会继续处理；只要至少有 1 个成员保存成功（即使处于禁用状态），就会按新成员顺序保存或更新该插件组；
+   - **生效方式**：有成员保存成功后，模块会更新远端配置中的 `KEY_PLUGIN_INDEX_DIGEST`，并提示用户冷重启官方哔哩哔哩（`tv.danmaku.bili`）使变更生效。

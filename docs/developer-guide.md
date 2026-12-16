@@ -56,16 +56,16 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEa
 ### 2.2 纯 DEX 插件（`SIGNED_CODE`，无 `.so`）
 
 可参考官方 `plugins/sponsorblock/`：
-1. **保持根目录 `classes.dex` 精简**：只放 `BilPlugin` 实现类（例如 `DemoPluginEntry`），不引入 `HttpURLConnection`、重型模型或业务解析器，避免拖慢宿主冷启动。
-2. **按能力拆分延迟 DEX**：将核心逻辑（如实现 `ContentFilterExtension`、`DanmakuBatchFilter` 或能力工厂）编译到 `payloads/<capabilityId>/<name>.dex`，在 `payload-index.json` 中标记 `"kind": "DEX"`。
+1. **保持根目录 `classes.dex` 精简**：只放 `BilPlugin` 实现类（例如 `DemoPluginEntry`），不引入 `HttpURLConnection`、体积较大的模型或业务解析器，避免拖慢宿主冷启动。
+2. **按能力拆分延迟 DEX**：将主要业务逻辑（如实现 `ContentFilterExtension`、`DanmakuBatchFilter` 或能力工厂）编译到 `payloads/<capabilityId>/<name>.dex`，在 `payload-index.json` 中标记 `"kind": "DEX"`。
 3. **声明式设置**：如需配置项，附带 `settings_schema.json`，键名统一放在 `plg.<pluginId>.<localKey>` 下。
 
 ### 2.3 原生库插件（`SIGNED_CODE`，含 `.so`）
 
 可参考官方 `plugins/audio-ort/` 与 `plugins/frame-rife/`：
 1. 在 `manifest.json` 的 `permissions` 中声明 `"L3_NATIVE_OR_PRIVILEGED"`，并在 `targetProcesses` 声明所需进程（如 `["MAIN", "IJK_SERVICE"]`）。
-2. 为 `arm64-v8a` 编译 **16 KiB 页对齐** ELF64（NDK r28+ 默认开启；若使用自定义链接脚本，请显式传入 `-Wl,-z,max-page-size=16384`），为 `armeabi-v7a` 编译 **4 KiB 页对齐** ELF32，不允许 `DT_TEXTREL`。
-3. 将 `.so` 放在 `payloads/<capabilityId>/arm64-v8a/<name>.so` 与 `payloads/<capabilityId>/armeabi-v7a/<name>.so`，并在 `payload-index.json` 中显式填写 `"abi"` 与 `"kind": "NATIVE_LIB"`。
+2. 为 `arm64-v8a` 编译 **16 KiB 页对齐** ELF64（NDK r28+ 默认开启；若使用自定义链接脚本，请手动传入 `-Wl,-z,max-page-size=16384`），为 `armeabi-v7a` 编译 **4 KiB 页对齐** ELF32，不允许 `DT_TEXTREL`。
+3. 将 `.so` 放在 `payloads/<capabilityId>/arm64-v8a/<name>.so` 与 `payloads/<capabilityId>/armeabi-v7a/<name>.so`，并在 `payload-index.json` 中填写 `"abi"` 与 `"kind": "NATIVE_LIB"`。
 4. 若使用跨插件共享运行时（如 ONNX Runtime），保持入口 DEX 精简并按能力懒加载原生库，由宿主 `SharedNativeLibraryStore` 自动去重。
 
 ---
@@ -177,7 +177,7 @@ java -cp "$ANDROID_HOME/build-tools/37.0.0/lib/d8.jar" com.android.tools.r8.D8 \
 
 ### 5.1 使用主工程 Gradle 任务校验
 
-在主仓库 `Bilibili_Innocent_Lab/` 下运行容器校验任务（无需真机即可检查路径穿越、体积超限、`com/bilab/plugin/api/` 污染、缺失签名与 `payload-index.json` 结构错误）：
+在主仓库 `Bilibili_Innocent_Lab/` 下运行容器校验任务（无需真机即可检查路径穿越、体积超限、错误打入 `com/bilab/plugin/api/`、缺失签名与 `payload-index.json` 结构错误）：
 
 ```powershell
 cd Bilibili_Innocent_Lab
@@ -192,4 +192,4 @@ cd Bilibili_Innocent_Lab
 | **冷重启生效** | 插件仅在官方客户端 `tv.danmaku.bili` 冷启动时加载；每次安装、升级、开关变更或解除隔离后，需**强行停止并重新打开哔哩哔哩** |
 | **诊断状态** | 在模块诊断页查看插件状态：`ACTIVE` / `DISABLED` / `UNLOADED` / `QUARANTINED`，以及 `quarantine_reason`、`faults`、`hooks` |
 | **BootLedger 连续崩溃隔离** | 如果测试包在 `onLoad` 阶段未完成即崩溃满 **2 次**，会触发 `BOOT_CRASH_LOOP` 自动隔离；修复后递增 `versionCode`（改变包哈希）或在 UI 点击「解除隔离」后重试 |
-| **版本演进** | `PluginVersionFloor` 强制 `versionCode` 单调递增，安装过更高版本后不可直接降级；更换签名密钥时附带双签名 `META-INF/BILP_ROTATION.json` |
+| **版本升级与密钥轮换** | `PluginVersionFloor` 要求 `versionCode` 递增，安装过更高版本后不可直接降级；更换签名密钥时附带双签名 `META-INF/BILP_ROTATION.json` |

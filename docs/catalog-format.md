@@ -6,9 +6,9 @@
 
 ## 1. 顶层结构与体积限制
 
-完整 JSON Schema 见 [`schemas/catalog.schema.json`](../schemas/catalog.schema.json)。
+JSON Schema 见 [`schemas/catalog.schema.json`](../schemas/catalog.schema.json)。
 
-- **最大体积限制**：整个 `catalog.json` UTF-8 序列化后不得超过 `512 KiB`（`524,288` 字节，见 `OfficialPluginCatalogConfig.MAX_CATALOG_BYTES` 与 `merge_catalog.py`）。
+- **最大体积限制**：UTF-8 编码后的 `catalog.json` 文件不得超过 `512 KiB`（`524,288` 字节，见 `OfficialPluginCatalogConfig.MAX_CATALOG_BYTES` 与 `merge_catalog.py`）。
 - **唯一性**：`plugins` 数组中不能出现重复的 `pluginId`。
 
 | 顶层字段 | 类型 | 必需 | 说明 |
@@ -39,7 +39,7 @@
 | `maxApiLevel` | `int \| null` | 否 | 最高 `plugin-api` 等级（若设置须 `>= minApiLevel`；`OfficialPluginCatalogEntry` 默认 `1`） |
 | `supportedAbis` | `string[]` | 建议 | 仅允许 `"arm64-v8a"`、`"armeabi-v7a"`；纯 DEX 跨架构插件置为空数组 `[]` |
 | `fileName` | `string` | 是 | 资产文件名，匹配 `^[a-zA-Z0-9._-]+\.bilp$` 且不含 `..` |
-| `sizeBytes` | `long` | 是 | 精确字节大小（`1 .. 167,772,160`，即 `160 MiB`） |
+| `sizeBytes` | `long` | 是 | 实际字节大小（`1 .. 167,772,160`，即 `160 MiB`） |
 | `sha256` | `string` | 是 | 64 位十六进制 `SHA-256` 校验值（建议小写） |
 | `releaseTag` | `string` | 是 | GitHub Release Tag（非空，不可包含 `/`、`\` 或 `..`） |
 | `downloadUrls` | `string[]` | 是 | 至少包含 1 个合法 GitHub Release 下载 URL |
@@ -52,14 +52,14 @@
 
 1. **下载地址白名单（`isAllowedOfficialDownloadUrl`）**：
    - 协议必须为 `https`，主机必须为 `github.com`（默认端口 443），不允许携带 `userinfo`、查询参数（`?`）、片段（`#`）、反斜杠 `\` 或 `..`；
-   - 路径必须精确匹配 `/<repository>/releases/download/<releaseTag>/<fileName>`（且以 `.bilp` 结尾）。
-2. **目录读取端与镜像加速（`CATALOG_ENDPOINTS`）**：
+   - 路径必须匹配 `/<repository>/releases/download/<releaseTag>/<fileName>`（且以 `.bilp` 结尾）。
+2. **目录地址与镜像回退（`CATALOG_ENDPOINTS`）**：
    - 主通道依次尝试 `raw.githubusercontent.com/<repo>/main/catalog.json` 与 `cdn.jsdelivr.net/gh/<repo>@main/catalog.json`，并自动扩展 `GitHubTransport` 内建镜像；
    - HTTP 重定向仅允许跳转至以下白名单 HTTPS 主机：
      `github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`、`github-releases.githubusercontent.com`、`raw.githubusercontent.com`、`cdn.jsdelivr.net` 及 `GitHubTransport.mirrorHosts`。
-3. **断点续传与落盘核对**：
+3. **断点续传与文件校验**：
    - 支持基于 HTTP `206 Partial Content` 与 `Content-Range` 校验的断点续传；
-   - 下载完成后强制核对精确 `sizeBytes` 与常量时间 `SHA-256`，不一致立即清理残留文件并报错。
+   - 下载完成后会校验文件大小（`sizeBytes`）与 `SHA-256`，不一致会删除残留文件并报错。
 
 ---
 

@@ -7,7 +7,7 @@ description: Build, package, self-sign, and validate compliant custom third-part
 
 本 Skill 用于辅助开发 **Bilibili Innocent Lab** 的第三方插件或 `.bilgroup` 插件组。
 
-> 本 Skill 负责约束容器格式、SPI 契约、权限范围与签名规则，具体业务功能按用户需求自由实现。开发过程中需要确认字段名、权限名或签名算法时，直接查阅本仓库（`jichuo1/Bilibili_Innocent_Lab_Plugin_Standard`）对应文档与 Schema，不要凭记忆猜测。
+> 本 Skill 负责约束容器格式、SPI 接口、权限范围与签名规则，具体功能按用户需求实现。开发过程中需要确认字段名、权限名或签名算法时，直接查阅本仓库（`jichuo1/Bilibili_Innocent_Lab_Plugin_Standard`）对应文档与 Schema，不要凭记忆猜测。
 
 ---
 
@@ -19,7 +19,7 @@ description: Build, package, self-sign, and validate compliant custom third-part
 | --- | --- |
 | 架构、进程分工与沙箱隔离 | `docs/architecture.md` |
 | `.bilp` v1/v2 容器、上限、自签名与 ELF 页对齐 | `docs/bilp-format.md` |
-| `.bilgroup` 插件组归档与审查规范 | `docs/plugin-group-format.md` |
+| `.bilgroup` 插件组归档与导入规范 | `docs/plugin-group-format.md` |
 | `:plugin-api` SPI、29 项宿主能力与 Hook 点限制 | `docs/api-and-capabilities.md` |
 | Gradle / `d8` / 自签名 / 真机调试指南 | `docs/developer-guide.md` |
 | `catalog.json` v1 分发目录标准 | `docs/catalog-format.md` |
@@ -33,21 +33,21 @@ description: Build, package, self-sign, and validate compliant custom third-part
 
 ## 1. 需求确认与形态选型
 
-先向用户确认（或从描述中明确）以下 5 项输入，其余功能细节按用户需求设计：
+先向用户确认（或从需求中确认）以下 5 项输入，其余功能细节按用户需求设计：
 
 1. **功能目标**：要解决什么问题、作用在哪些页面或能力上（信息流/评论/动态/弹幕/播放器/主题/自定义工具等）。
 2. **插件形态（Tier）**：
    - **`DECLARATIVE_BUNDLE`（纯规则/配置包，Tier-B）**：无需代码、无需签名（`UNSIGNED_DECLARATIVE`），只包含 `manifest.json` 与受限声明文件（`filter_rules.json`、`adapt_patches.json`、`dex_queries.json`、`semantic_templates.json`、`theme_recipe.json`、`settings_schema.json`）。整包 `<= 4 MiB`、条目 `<= 128`；不能携带 `.dex` / `.so` / `.jar` / `.apk` / `payloads/` / `payload-index.json`，`entryClass` 须为 `null` 或省略，且不能申请 `L3_NATIVE_OR_PRIVILEGED`。
    - **`SIGNED_CODE` 纯 DEX 插件（推荐代码形态）**：实现 `BilPlugin` 并打包 `classes.dex`（可选按能力拆分 `payloads/<cap>/*.dex`），`supportedAbis` 可为空 `[]`，需附带第三方自签名 `META-INF/BILP_SIGNER.json` + `META-INF/BILP_SIG.json`。
    - **`SIGNED_CODE` 原生库 / 模型插件（`.bilp v2`）**：含 `.so` 原生库或模型权重，须采用 v2 `payloads/<capabilityId>/` + `payload-index.json` 懒加载布局；`permissions` 必须包含 `L3_NATIVE_OR_PRIVILEGED`；整包 `<= 160 MiB`、条目 `<= 512`、单 `.so` `<= 64 MiB`、单模型 `<= 64 MiB`、单能力累计 `<= 96 MiB`。
-   - **`.bilgroup` 插件组归档**：面向多个已打包合规 `.bilp` 的集合分发（`bilgroup-manifest.json` + `packages/<pluginId>.bilp`，成员 `1..128`，单包 `<= 160 MiB`，成员合计 `<= 512 MiB`）。
+   - **`.bilgroup` 插件组归档**：将多个已打包的 `.bilp` 合并分发（`bilgroup-manifest.json` + `packages/<pluginId>.bilp`，成员 `1..128`，单包 `<= 160 MiB`，成员合计 `<= 512 MiB`）。
 3. **唯一 `pluginId`**：
    - 匹配 `^[a-z0-9][a-z0-9._-]{2,63}$` 且不含 `..`（推荐反向域名，如 `io.github.<user>.<plugin>`）。
    - **命名空间限制**：外部自签名插件不得使用保留命名空间 `com.bilab`、`com.bilab.*`、`com.bilibili_innocent_lab`、`com.bilibili_innocent_lab.*`，否则 `BilpPackageVerifier` 会拒绝安装。
 4. **目标进程与 API Level**：
    - `minApiLevel` / `maxApiLevel` 落在 `[1, 2]`（`PluginApiVersion.MIN_SUPPORTED_API_LEVEL = 1`，`CURRENT_API_LEVEL = 2`）；若使用 `PluginCapabilityClient`、评论页上下文分类或 SponsorBlock SPI，设 `minApiLevel = 2`。
    - `targetProcesses` 仅允许 `["MAIN"]`（`tv.danmaku.bili`）、`["IJK_SERVICE"]`（`tv.danmaku.bili:ijkservice`）或二者组合；只声明实际需要的进程。
-5. **权限最小化**：
+5. **权限范围**：
    - `L0_DATA_ONLY`：纯数据/规则/主题。
    - `L1_CONTENT_FILTER`：内容过滤、弹幕/评论处理。
    - `L2_ADAPT_AND_HOOK`：访问 `host.hookRegistrar` 进行受保护 Hook。
@@ -68,7 +68,7 @@ description: Build, package, self-sign, and validate compliant custom third-part
    - 可关闭资源、监听器与句柄统一注册到 `host.resourceScope.register(...)`；大内存缓存或模型注册 `host.resourceScope.registerTrimCallback(...)` 以响应 `TRIM_HIDDEN` / `TRIM_MODERATE` / `TRIM_CRITICAL`。
    - `onLoad(host)` 中不要执行阻塞磁盘/网络 I/O 或启动后台联网探测，避免拖慢 `tv.danmaku.bili` 冷启动，也避免触发 `PluginBootLedger` 启动崩溃隔离（连续 **2 次**未完成 `onLoad` 即崩溃会触发 `BOOT_CRASH_LOOP` 自动隔离）。
 3. **Hook、能力与异常隔离**：
-   - Hook 宿主只能通过 `host.hookRegistrar`（固定启用 `PROTECT_HOST`），不要绕过宿主能力目录触碰 `docs/api-and-capabilities.md` 中标记为 `NOT_EXPORTABLE` 的 6 个敏感物理 Hook 点。
+   - Hook 宿主只能通过 `host.hookRegistrar`（使用 `PROTECT_HOST`），不要绕过宿主能力目录触碰 `docs/api-and-capabilities.md` 中标记为 `NOT_EXPORTABLE` 的 6 个敏感物理 Hook 点。
    - 运行期回调做好异常捕获与空值判断，避免触发 `PluginFaultCircuitBreaker`（10 秒内累计 10 次故障即自动熔断）。
 4. **声明式设置页与键空间隔离**：
    - 模块设置 UI 由 `DeclarativePluginSettingsRenderer` 原生渲染，不加载插件自定义 `View` 或 UI 字节码。
@@ -76,8 +76,8 @@ description: Build, package, self-sign, and validate compliant custom third-part
 5. **原生库（`.so`）页对齐**：
    - `arm64-v8a`：小端 ELF64（`EM_AARCH64`），每个 `PT_LOAD` 段满足 `p_align >= 16384 && p_align % 16384 == 0`、`p_offset % 16384 == p_vaddr % 16384`、不同 `p_flags` 的 `PT_LOAD` 不共占同一个 16 KiB 虚拟页、无 `DT_TEXTREL`/`DF_TEXTREL`（NDK 链接加 `-Wl,-z,max-page-size=16384`）。
    - `armeabi-v7a`：小端 ELF32（`EM_ARM`），对应 4 KiB 页对齐与无 `TEXTREL` 约束。
-   - `.bilp v2` 中原生库路径须为 `payloads/<capabilityId>/<abi>/<name>.so`（单级文件名），并在 `payload-index.json` 中一一声明 `kind: "NATIVE_LIB"` 与显式 `abi`。
-6. **隐私与合规边界**：
+   - `.bilp v2` 中原生库路径须为 `payloads/<capabilityId>/<abi>/<name>.so`（单级文件名），并在 `payload-index.json` 中一一声明 `kind: "NATIVE_LIB"` 与对应的 `abi`。
+6. **隐私限制**：
    - 未经用户明确授权，不得收集或外传 Cookie、Token、UID、评论正文等私密数据；遥测与诊断信息不得携带 PII。
 
 ---
@@ -127,7 +127,7 @@ description: Build, package, self-sign, and validate compliant custom third-part
    }
    ```
 5. 将 `META-INF/BILP_SIG.json` 加入最终 `.bilp` ZIP（使用正斜杠相对路径、无重复条目、固定时间戳）。
-6. 后续更换签名私钥并保持同一 `pluginId` 升级连续性时，按 `docs/bilp-format.md §8.4` 附带双签名 `META-INF/BILP_ROTATION.json`。
+6. 后续更换签名私钥并保持同一 `pluginId` 平滑升级时，按 `docs/bilp-format.md §8.4` 附带双签名 `META-INF/BILP_ROTATION.json`。
 
 ### 3.4 `.bilgroup` 插件组打包（可选）
 - 若需要打包插件组：
@@ -151,4 +151,4 @@ description: Build, package, self-sign, and validate compliant custom third-part
    cd Bilibili_Innocent_Lab
    .\gradlew.bat :app:validateBilpPackage -Pbilp.file=path\to\your-plugin.bilp --console=plain --no-daemon
    ```
-3. **如实区分校验层级**：静态脚本或 Gradle 校验通过不等于真机运行通过；需提醒用户在设备上通过主模块「设置主页 → 插件管理 → 导入 `.bilp`（或导入插件组）」核对信任来源与权限预览，启用后**强行停止并冷重启官方哔哩哔哩（`tv.danmaku.bili`）**确认运行与诊断状态（`ACTIVE` / 无 `QUARANTINED`）。
+3. **区分本地校验与真机验证**：静态脚本或 Gradle 校验通过不等于真机运行通过；需提醒用户在设备上通过主模块「设置主页 → 插件管理 → 导入 `.bilp`（或导入插件组）」核对信任来源与权限预览，启用后**强行停止并冷重启官方哔哩哔哩（`tv.danmaku.bili`）**确认运行与诊断状态（`ACTIVE` / 无 `QUARANTINED`）。
